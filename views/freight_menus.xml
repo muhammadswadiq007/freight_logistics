@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_freight_root" name="Freight" sequence="35"
+              web_icon="fleet,static/description/icon.png"/>
+
+    <menuitem id="menu_freight_operations" name="Operations" parent="menu_freight_root" sequence="10"/>
+    <menuitem id="menu_freight_shipments" name="Freight Jobs" parent="menu_freight_operations"
+              action="action_freight_shipment" sequence="10"/>
+    <menuitem id="menu_freight_trips" name="Trips / Trip Sheets" parent="menu_freight_operations"
+              action="action_freight_trip" sequence="20"/>
+    <menuitem id="menu_freight_containers" name="Containers" parent="menu_freight_operations"
+              action="action_freight_container" sequence="30"/>
+    <menuitem id="menu_freight_borders" name="Border Crossings" parent="menu_freight_operations"
+              action="action_freight_border_log" sequence="40"/>
+    <menuitem id="menu_freight_customs" name="Customs Entries" parent="menu_freight_operations"
+              action="action_freight_customs_entry" sequence="50"/>
+
+    <menuitem id="menu_freight_reporting" name="Reporting" parent="menu_freight_root" sequence="80"/>
+    <menuitem id="menu_freight_profit_truck" name="Profit per Truck" parent="menu_freight_reporting"
+              action="action_freight_trip_profit" sequence="10"/>
+    <menuitem id="menu_freight_expenses" name="Trip Expenses" parent="menu_freight_reporting"
+              action="action_freight_trip_expense" sequence="20"/>
+
+    <menuitem id="menu_freight_config" name="Configuration" parent="menu_freight_root" sequence="90"/>
+    <menuitem id="menu_freight_locations" name="Locations &amp; Borders" parent="menu_freight_config"
+              action="action_freight_location" sequence="10"/>
+    <menuitem id="menu_freight_routes" name="Standard Routes" parent="menu_freight_config"
+              action="action_freight_route" sequence="20"/>
+</odoo>

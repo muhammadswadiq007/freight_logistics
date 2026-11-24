@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_freight_customs_entry_form" model="ir.ui.view">
+        <field name="name">freight.customs.entry.form</field>
+        <field name="model">freight.customs.entry</field>
+        <field name="arch" type="xml">
+            <form string="Customs Entry">
+                <header>
+                    <button name="action_lodge" string="Lodge Entry" type="object" class="btn-primary"
+                            invisible="state != 'draft'"/>
+                    <button name="action_assess" string="Assessed" type="object"
+                            invisible="state != 'lodged'"/>
+                    <button name="action_paid" string="Duty Paid" type="object"
+                            invisible="state != 'assessed'"/>
+                    <button name="action_release" string="Released" type="object" class="btn-primary"
+                            invisible="state != 'paid'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="entry_number"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="shipment_id"/>
+                            <field name="partner_id"/>
+                            <field name="regime"/>
+                            <field name="idf_number"/>
+                            <field name="ucr_number"/>
+                            <field name="clearing_agent_id"/>
+                        </group>
+                        <group>
+                            <field name="lodged_date"/>
+                            <field name="assessed_date"/>
+                            <field name="release_date"/>
+                            <field name="duty_payment_ref"/>
+                        </group>
+                        <group string="Duties &amp; Taxes (disbursements)">
+                            <field name="currency_id"/>
+                            <field name="customs_value"/>
+                            <field name="import_duty"/>
+                            <field name="excise_duty"/>
+                            <field name="vat_amount"/>
+                            <field name="idf_fee"/>
+                            <field name="rdl_amount"/>
+                            <field name="other_taxes"/>
+                            <field name="total_duty" class="fw-bold"/>
+                        </group>
+                        <group string="Our Cost">
+                            <field name="company_currency_id" invisible="1"/>
+                            <field name="agent_fee"/>
+                            <field name="agent_fee_company"/>
+                        </group>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_freight_customs_entry_list" model="ir.ui.view">
+        <field name="name">freight.customs.entry.list</field>
+        <field name="model">freight.customs.entry</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="entry_number"/>
+                <field name="shipment_id"/>
+                <field name="partner_id"/>
+                <field name="regime"/>
+                <field name="idf_number"/>
+                <field name="lodged_date"/>
+                <field name="currency_id" column_invisible="True"/>
+                <field name="total_duty" sum="Total"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_freight_customs_entry" model="ir.actions.act_window">
+        <field name="name">Customs Entries</field>
+        <field name="res_model">freight.customs.entry</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

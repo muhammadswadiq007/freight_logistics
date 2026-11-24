@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_freight_container_list" model="ir.ui.view">
+        <field name="name">freight.container.list</field>
+        <field name="model">freight.container</field>
+        <field name="arch" type="xml">
+            <list string="Containers">
+                <field name="container_number"/>
+                <field name="shipment_id"/>
+                <field name="partner_id"/>
+                <field name="size"/>
+                <field name="seal_number"/>
+                <field name="truck_id"/>
+                <field name="current_location_id"/>
+                <field name="free_days_until" optional="show"/>
+                <field name="detention_days" decoration-danger="detention_days &gt; 0"/>
+                <field name="status" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_freight_container_form" model="ir.ui.view">
+        <field name="name">freight.container.form</field>
+        <field name="model">freight.container</field>
+        <field name="arch" type="xml">
+            <form string="Container">
+                <header>
+                    <field name="status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="container_number"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="shipment_id"/>
+                            <field name="partner_id"/>
+                            <field name="size"/>
+                            <field name="container_type"/>
+                            <field name="check_digit_ok"/>
+                        </group>
+                        <group>
+                            <field name="seal_number"/>
+                            <field name="ects_seal"/>
+                            <field name="gross_weight_kg"/>
+                            <field name="trip_id"/>
+                            <field name="truck_id"/>
+                            <field name="current_location_id"/>
+                        </group>
+                        <group string="Empty Return / Detention">
+                            <field name="free_days_until"/>
+                            <field name="empty_returned"/>
+                            <field name="empty_return_date" invisible="not empty_returned"/>
+                            <field name="empty_return_depot_id" invisible="not empty_returned"/>
+                            <field name="detention_days"/>
+                        </group>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_freight_container_search" model="ir.ui.view">
+        <field name="name">freight.container.search</field>
+        <field name="model">freight.container</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="container_number"/>
+                <field name="seal_number"/>
+                <field name="shipment_id"/>
+                <field name="partner_id"/>
+                <filter name="not_returned" string="Empty Not Returned"
+                        domain="[('empty_returned', '=', False), ('status', '=', 'delivered')]"/>
+                <filter name="group_status" string="Status" context="{'group_by': 'status'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_freight_container" model="ir.actions.act_window">
+        <field name="name">Containers</field>
+        <field name="res_model">freight.container</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

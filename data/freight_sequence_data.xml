@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="seq_freight_shipment" model="ir.sequence">
+        <field name="name">Freight Job</field>
+        <field name="code">freight.shipment</field>
+        <field name="prefix">JOB/%(year)s/</field>
+        <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
+    <record id="seq_freight_trip" model="ir.sequence">
+        <field name="name">Freight Trip</field>
+        <field name="code">freight.trip</field>
+        <field name="prefix">TRP/%(year)s/</field>
+        <field name="padding">5</field>
+        <field name="company_id" eval="False"/>
+    </record>
+</odoo>

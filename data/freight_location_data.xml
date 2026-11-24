@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="loc_mombasa" model="freight.location">
+        <field name="name">Mombasa Port</field><field name="code">MBA</field>
+        <field name="location_type">port</field><field name="sequence">10</field>
+        <field name="country_id" ref="base.ke"/>
+    </record>
+    <record id="loc_jkia" model="freight.location">
+        <field name="name">JKIA Nairobi</field><field name="code">NBO</field>
+        <field name="location_type">airport</field><field name="sequence">20</field>
+        <field name="country_id" ref="base.ke"/>
+    </record>
+    <record id="loc_nairobi_icd" model="freight.location">
+        <field name="name">Nairobi ICD (Embakasi)</field><field name="code">NBO-ICD</field>
+        <field name="location_type">icd</field><field name="sequence">30</field>
+        <field name="country_id" ref="base.ke"/>
+    </record>
+    <record id="loc_naivasha_icd" model="freight.location">
+        <field name="name">Naivasha ICD</field><field name="code">NVS-ICD</field>
+        <field name="location_type">icd</field><field name="sequence">40</field>
+        <field name="country_id" ref="base.ke"/>
+    </record>
+    <record id="loc_nairobi" model="freight.location">
+        <field name="name">Nairobi</field><field name="code">NBO-C</field>
+        <field name="location_type">city</field><field name="sequence">50</field>
+        <field name="country_id" ref="base.ke"/>
+    </record>
+    <record id="loc_eldoret" model="freight.location">
+        <field name="name">Eldoret</field><field name="code">ELD</field>
+        <field name="location_type">city</field><field name="sequence">60</field>
+        <field name="country_id" ref="base.ke"/>
+    </record>
+    <record id="loc_malaba" model="freight.location">
+        <field name="name">Malaba OSBP</field><field name="code">MAL</field>
+        <field name="location_type">border</field><field name="sequence">70</field>
+        <field name="country_id" ref="base.ke"/>
+    </record>
+    <record id="loc_busia" model="freight.location">
+        <field name="name">Busia OSBP</field><field name="code">BUS</field>
+        <field name="location_type">border</field><field name="sequence">80</field>
+        <field name="country_id" ref="base.ke"/>
+    </record>
+    <record id="loc_namanga" model="freight.location">
+        <field name="name">Namanga OSBP</field><field name="code">NMG</field>
+        <field name="location_type">border</field><field name="sequence">90</field>
+        <field name="country_id" ref="base.ke"/>
+    </record>
+    <record id="loc_elegu" model="freight.location">
+        <field name="name">Elegu / Nimule OSBP</field><field name="code">ELG</field>
+        <field name="location_type">border</field><field name="sequence">100</field>
+        <field name="country_id" ref="base.ug"/>
+    </record>
+    <record id="loc_mpondwe" model="freight.location">
+        <field name="name">Mpondwe Border</field><field name="code">MPD</field>
+        <field name="location_type">border</field><field name="sequence">110</field>
+        <field name="country_id" ref="base.ug"/>
+    </record>
+    <record id="loc_katuna" model="freight.location">
+        <field name="name">Katuna / Gatuna OSBP</field><field name="code">KAT</field>
+        <field name="location_type">border</field><field name="sequence">120</field>
+        <field name="country_id" ref="base.ug"/>
+    </record>
+    <record id="loc_kampala" model="freight.location">
+        <field name="name">Kampala</field><field name="code">KLA</field>
+        <field name="location_type">city</field><field name="sequence">130</field>
+        <field name="country_id" ref="base.ug"/>
+    </record>
+    <record id="loc_juba" model="freight.location">
+        <field name="name">Juba</field><field name="code">JUB</field>
+        <field name="location_type">city</field><field name="sequence">140</field>
+        <field name="country_id" ref="base.ss"/>
+    </record>
+    <record id="loc_kigali" model="freight.location">
+        <field name="name">Kigali</field><field name="code">KGL</field>
+        <field name="location_type">city</field><field name="sequence">150</field>
+        <field name="country_id" ref="base.rw"/>
+    </record>
+    <record id="loc_goma" model="freight.location">
+        <field name="name">Goma</field><field name="code">GOM</field>
+        <field name="location_type">city</field><field name="sequence">160</field>
+        <field name="country_id" ref="base.cd"/>
+    </record>
+    <record id="loc_bunagana" model="freight.location">
+        <field name="name">Bunagana Border</field><field name="code">BNG</field>
+        <field name="location_type">border</field><field name="sequence">170</field>
+        <field name="country_id" ref="base.ug"/>
+    </record>
+    <record id="loc_arusha" model="freight.location">
+        <field name="name">Arusha</field><field name="code">ARK</field>
+        <field name="location_type">city</field><field name="sequence">180</field>
+        <field name="country_id" ref="base.tz"/>
+    </record>
+    <record id="route_mba_kla" model="freight.route">
+        <field name="name">Mombasa - Kampala via Malaba</field>
+        <field name="origin_id" ref="loc_mombasa"/><field name="destination_id" ref="loc_kampala"/>
+        <field name="standard_days">5</field>
+        <field name="leg_ids" eval="[(0, 0, {'sequence': 10, 'from_location_id': ref('loc_mombasa'), 'to_location_id': ref('loc_nairobi'), 'distance_km': 480, 'planned_hours': 10}), (0, 0, {'sequence': 20, 'from_location_id': ref('loc_nairobi'), 'to_location_id': ref('loc_eldoret'), 'distance_km': 310, 'planned_hours': 7}), (0, 0, {'sequence': 30, 'from_location_id': ref('loc_eldoret'), 'to_location_id': ref('loc_malaba'), 'distance_km': 130, 'planned_hours': 3}), (0, 0, {'sequence': 40, 'from_location_id': ref('loc_malaba'), 'to_location_id': ref('loc_kampala'), 'distance_km': 220, 'planned_hours': 5})]"/>
+    </record>
+    <record id="route_mba_kla_busia" model="freight.route">
+        <field name="name">Mombasa - Kampala via Busia</field>
+        <field name="origin_id" ref="loc_mombasa"/><field name="destination_id" ref="loc_kampala"/>
+        <field name="standard_days">5</field>
+        <field name="leg_ids" eval="[(0, 0, {'sequence': 10, 'from_location_id': ref('loc_mombasa'), 'to_location_id': ref('loc_nairobi'), 'distance_km': 480, 'planned_hours': 10}), (0, 0, {'sequence': 20, 'from_location_id': ref('loc_nairobi'), 'to_location_id': ref('loc_busia'), 'distance_km': 440, 'planned_hours': 9}), (0, 0, {'sequence': 30, 'from_location_id': ref('loc_busia'), 'to_location_id': ref('loc_kampala'), 'distance_km': 200, 'planned_hours': 5})]"/>
+    </record>
+    <record id="route_mba_juba" model="freight.route">
+        <field name="name">Mombasa - Juba via Malaba / Elegu</field>
+        <field name="origin_id" ref="loc_mombasa"/><field name="destination_id" ref="loc_juba"/>
+        <field name="standard_days">9</field>
+        <field name="leg_ids" eval="[(0, 0, {'sequence': 10, 'from_location_id': ref('loc_mombasa'), 'to_location_id': ref('loc_nairobi'), 'distance_km': 480, 'planned_hours': 10}), (0, 0, {'sequence': 20, 'from_location_id': ref('loc_nairobi'), 'to_location_id': ref('loc_malaba'), 'distance_km': 440, 'planned_hours': 10}), (0, 0, {'sequence': 30, 'from_location_id': ref('loc_malaba'), 'to_location_id': ref('loc_kampala'), 'distance_km': 220, 'planned_hours': 5}), (0, 0, {'sequence': 40, 'from_location_id': ref('loc_kampala'), 'to_location_id': ref('loc_elegu'), 'distance_km': 440, 'planned_hours': 9}), (0, 0, {'sequence': 50, 'from_location_id': ref('loc_elegu'), 'to_location_id': ref('loc_juba'), 'distance_km': 190, 'planned_hours': 5})]"/>
+    </record>
+    <record id="route_mba_goma" model="freight.route">
+        <field name="name">Mombasa - Goma via Malaba / Mpondwe</field>
+        <field name="origin_id" ref="loc_mombasa"/><field name="destination_id" ref="loc_goma"/>
+        <field name="standard_days">10</field>
+        <field name="leg_ids" eval="[(0, 0, {'sequence': 10, 'from_location_id': ref('loc_mombasa'), 'to_location_id': ref('loc_nairobi'), 'distance_km': 480, 'planned_hours': 10}), (0, 0, {'sequence': 20, 'from_location_id': ref('loc_nairobi'), 'to_location_id': ref('loc_malaba'), 'distance_km': 440, 'planned_hours': 10}), (0, 0, {'sequence': 30, 'from_location_id': ref('loc_malaba'), 'to_location_id': ref('loc_kampala'), 'distance_km': 220, 'planned_hours': 5}), (0, 0, {'sequence': 40, 'from_location_id': ref('loc_kampala'), 'to_location_id': ref('loc_mpondwe'), 'distance_km': 440, 'planned_hours': 9}), (0, 0, {'sequence': 50, 'from_location_id': ref('loc_mpondwe'), 'to_location_id': ref('loc_goma'), 'distance_km': 330, 'planned_hours': 9})]"/>
+    </record>
+    <record id="route_mba_kgl" model="freight.route">
+        <field name="name">Mombasa - Kigali via Malaba / Katuna</field>
+        <field name="origin_id" ref="loc_mombasa"/><field name="destination_id" ref="loc_kigali"/>
+        <field name="standard_days">8</field>
+        <field name="leg_ids" eval="[(0, 0, {'sequence': 10, 'from_location_id': ref('loc_mombasa'), 'to_location_id': ref('loc_nairobi'), 'distance_km': 480, 'planned_hours': 10}), (0, 0, {'sequence': 20, 'from_location_id': ref('loc_nairobi'), 'to_location_id': ref('loc_malaba'), 'distance_km': 440, 'planned_hours': 10}), (0, 0, {'sequence': 30, 'from_location_id': ref('loc_malaba'), 'to_location_id': ref('loc_kampala'), 'distance_km': 220, 'planned_hours': 5}), (0, 0, {'sequence': 40, 'from_location_id': ref('loc_kampala'), 'to_location_id': ref('loc_katuna'), 'distance_km': 420, 'planned_hours': 8}), (0, 0, {'sequence': 50, 'from_location_id': ref('loc_katuna'), 'to_location_id': ref('loc_kigali'), 'distance_km': 80, 'planned_hours': 2})]"/>
+    </record>
+    <record id="route_icd_kla" model="freight.route">
+        <field name="name">Nairobi ICD - Kampala via Malaba</field>
+        <field name="origin_id" ref="loc_nairobi_icd"/><field name="destination_id" ref="loc_kampala"/>
+        <field name="standard_days">4</field>
+        <field name="leg_ids" eval="[(0, 0, {'sequence': 10, 'from_location_id': ref('loc_nairobi_icd'), 'to_location_id': ref('loc_malaba'), 'distance_km': 450, 'planned_hours': 10}), (0, 0, {'sequence': 20, 'from_location_id': ref('loc_malaba'), 'to_location_id': ref('loc_kampala'), 'distance_km': 220, 'planned_hours': 5})]"/>
+    </record>
+</odoo>

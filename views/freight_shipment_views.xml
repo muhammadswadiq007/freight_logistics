@@ -1,0 +1,302 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ============================ FORM ============================ -->
+    <record id="view_freight_shipment_form" model="ir.ui.view">
+        <field name="name">freight.shipment.form</field>
+        <field name="model">freight.shipment</field>
+        <field name="arch" type="xml">
+            <form string="Freight Job">
+                <header>
+                    <button name="action_create_quotation" string="Create Quotation" type="object"
+                            class="btn-primary" invisible="state != 'draft' or sale_order_id"/>
+                    <button name="action_book" string="Confirm Booking" type="object"
+                            class="btn-primary" invisible="state != 'draft'"/>
+                    <button name="action_at_port" string="Discharged at Port/ICD" type="object"
+                            invisible="state != 'booked'"/>
+                    <button name="action_create_trips" string="Assign Trucks" type="object"
+                            class="btn-primary" invisible="state not in ('booked', 'at_port')"/>
+                    <button name="action_start_transit" string="Release for Transit" type="object"
+                            invisible="state not in ('booked', 'at_port')"/>
+                    <button name="action_deliver" string="Confirm Delivery (POD)" type="object"
+                            class="btn-primary" invisible="state not in ('in_transit', 'at_border')"/>
+                    <button name="action_mark_invoiced" string="Mark Invoiced" type="object"
+                            invisible="state != 'delivered'"/>
+                    <button name="action_close" string="Close Job" type="object"
+                            invisible="state != 'invoiced'"/>
+                    <button name="action_cancel" string="Cancel" type="object"
+                            invisible="state in ('done', 'cancel')"/>
+                    <button name="action_reset_draft" string="Reset to Inquiry" type="object"
+                            invisible="state != 'cancel'"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,booked,at_port,in_transit,delivered,invoiced,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_sale_order" type="object" class="oe_stat_button"
+                                icon="fa-file-text-o" invisible="not sale_order_id">
+                            <span>Quotation</span>
+                        </button>
+                        <button name="action_view_trips" type="object" class="oe_stat_button"
+                                icon="fa-truck">
+                            <field name="trip_count" widget="statinfo" string="Trips"/>
+                        </button>
+                        <button name="action_view_invoices" type="object" class="oe_stat_button"
+                                icon="fa-pencil-square-o">
+                            <field name="invoice_count" widget="statinfo" string="Invoices"/>
+                        </button>
+                        <button type="object" name="action_preview" class="oe_stat_button"
+                                icon="fa-globe">
+                            <span>Customer Preview</span>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group string="Customer">
+                            <field name="partner_id"/>
+                            <field name="consignee_id"/>
+                            <field name="sale_order_id" readonly="1"/>
+                            <field name="user_id"/>
+                            <field name="currency_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="Movement">
+                            <field name="direction"/>
+                            <field name="transport_mode"/>
+                            <field name="origin_id"/>
+                            <field name="destination_id"/>
+                            <field name="booking_date"/>
+                            <field name="customs_required"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Containers &amp; Cargo" name="containers">
+                            <group>
+                                <group string="Bill of Lading / AWB">
+                                    <field name="bl_number" invisible="transport_mode == 'air'"/>
+                                    <field name="awb_number" invisible="transport_mode != 'air'"/>
+                                    <field name="shipping_line_id"/>
+                                    <field name="vessel_name" invisible="transport_mode != 'sea'"/>
+                                    <field name="voyage_number" invisible="transport_mode != 'sea'"/>
+                                    <field name="eta_port"/>
+                                </group>
+                                <group string="Manifest">
+                                    <field name="hs_code"/>
+                                    <field name="package_count"/>
+                                    <field name="gross_weight_kg"/>
+                                    <field name="volume_cbm"/>
+                                </group>
+                            </group>
+                            <field name="cargo_description" placeholder="Cargo description as per manifest..."/>
+                            <field name="container_ids">
+                                <list editable="bottom">
+                                    <field name="container_number"/>
+                                    <field name="check_digit_ok" widget="boolean" optional="show"/>
+                                    <field name="size"/>
+                                    <field name="container_type"/>
+                                    <field name="seal_number"/>
+                                    <field name="ects_seal" optional="hide"/>
+                                    <field name="gross_weight_kg" sum="Total"/>
+                                    <field name="trip_id" readonly="1"/>
+                                    <field name="truck_id" optional="show"/>
+                                    <field name="status" widget="badge"/>
+                                    <field name="free_days_until" optional="show"/>
+                                    <field name="detention_days" optional="show"
+                                           decoration-danger="detention_days &gt; 0"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Transit References" name="transit">
+                            <group>
+                                <group string="Kenya (KRA)">
+                                    <field name="tgl_number"/>
+                                    <field name="icms_entry_ref"/>
+                                    <field name="raddex_ref"/>
+                                </group>
+                                <group string="Bond &amp; Tracking">
+                                    <field name="bond_ref"/>
+                                    <field name="rects_ref"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Tracking" name="milestones">
+                            <field name="milestone_ids">
+                                <list editable="top">
+                                    <field name="event_datetime"/>
+                                    <field name="code"/>
+                                    <field name="location_id"/>
+                                    <field name="trip_id" optional="show"/>
+                                    <field name="container_id" optional="hide"/>
+                                    <field name="note"/>
+                                    <field name="portal_visible"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Customs" name="customs" invisible="not customs_required">
+                            <field name="customs_entry_ids" context="{'default_shipment_id': id}">
+                                <list>
+                                    <field name="entry_number"/>
+                                    <field name="regime"/>
+                                    <field name="idf_number"/>
+                                    <field name="clearing_agent_id"/>
+                                    <field name="currency_id" column_invisible="True"/>
+                                    <field name="total_duty"/>
+                                    <field name="state" widget="badge"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Documents" name="documents">
+                            <field name="documents_complete" invisible="1"/>
+                            <div class="alert alert-warning" role="alert" invisible="documents_complete">
+                                Mandatory documents are still missing.
+                            </div>
+                            <field name="document_ids">
+                                <list editable="bottom" decoration-muted="received">
+                                    <field name="doc_type"/>
+                                    <field name="reference"/>
+                                    <field name="mandatory"/>
+                                    <field name="received"/>
+                                    <field name="received_date"/>
+                                    <field name="file" filename="filename" widget="binary"/>
+                                    <field name="filename" column_invisible="True"/>
+                                    <field name="portal_visible"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Delivery (POD)" name="pod">
+                            <group>
+                                <field name="pod_date"/>
+                                <field name="pod_received_by"/>
+                                <field name="pod_file" filename="pod_filename"/>
+                                <field name="pod_filename" invisible="1"/>
+                            </group>
+                        </page>
+                        <page string="Profitability" name="profit">
+                            <group>
+                                <group>
+                                    <field name="company_currency_id" invisible="1"/>
+                                    <field name="revenue_company"/>
+                                    <field name="cost_company"/>
+                                    <field name="profit_company"/>
+                                    <field name="margin_percent" widget="percentage_float"/>
+                                </group>
+                            </group>
+                            <field name="trip_ids" readonly="1">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="truck_id"/>
+                                    <field name="driver_id"/>
+                                    <field name="state" widget="badge"/>
+                                    <field name="company_currency_id" column_invisible="True"/>
+                                    <field name="revenue_allocated" sum="Total"/>
+                                    <field name="cost_total" sum="Total"/>
+                                    <field name="profit" sum="Total"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <!-- ============================ LIST ============================ -->
+    <record id="view_freight_shipment_list" model="ir.ui.view">
+        <field name="name">freight.shipment.list</field>
+        <field name="model">freight.shipment</field>
+        <field name="arch" type="xml">
+            <list string="Freight Jobs">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="bl_number"/>
+                <field name="direction"/>
+                <field name="origin_id"/>
+                <field name="destination_id"/>
+                <field name="container_count" string="Ctrs"/>
+                <field name="tgl_number" optional="hide"/>
+                <field name="company_currency_id" column_invisible="True"/>
+                <field name="profit_company" optional="show" sum="Total"/>
+                <field name="state" widget="badge"
+                       decoration-info="state in ('booked', 'at_port')"
+                       decoration-warning="state in ('in_transit', 'at_border')"
+                       decoration-success="state in ('delivered', 'invoiced', 'done')"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- =========================== KANBAN =========================== -->
+    <record id="view_freight_shipment_kanban" model="ir.ui.view">
+        <field name="name">freight.shipment.kanban</field>
+        <field name="model">freight.shipment</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" class="o_kanban_small_column">
+                <field name="state"/>
+                <templates>
+                    <t t-name="card">
+                        <field name="name" class="fw-bold"/>
+                        <field name="partner_id"/>
+                        <div>
+                            <field name="origin_id"/> → <field name="destination_id"/>
+                        </div>
+                        <footer>
+                            <span><field name="container_count"/> ctr(s)</span>
+                            <field name="user_id" widget="many2one_avatar_user" class="ms-auto"/>
+                        </footer>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <!-- =========================== SEARCH =========================== -->
+    <record id="view_freight_shipment_search" model="ir.ui.view">
+        <field name="name">freight.shipment.search</field>
+        <field name="model">freight.shipment</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="bl_number"/>
+                <field name="tgl_number"/>
+                <field name="container_ids" string="Container No."
+                       filter_domain="[('container_ids.container_number', 'ilike', self)]"/>
+                <filter name="active_jobs" string="Active"
+                        domain="[('state', 'not in', ('done', 'cancel'))]"/>
+                <filter name="on_road" string="On the Road"
+                        domain="[('state', 'in', ('in_transit', 'at_border'))]"/>
+                <filter name="transit" string="Transit" domain="[('direction', '=', 'transit')]"/>
+                <filter name="customs" string="With Customs" domain="[('customs_required', '=', True)]"/>
+                <separator/>
+                <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                <filter name="group_customer" string="Customer" context="{'group_by': 'partner_id'}"/>
+                <filter name="group_destination" string="Destination" context="{'group_by': 'destination_id'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_freight_shipment_pivot" model="ir.ui.view">
+        <field name="name">freight.shipment.pivot</field>
+        <field name="model">freight.shipment</field>
+        <field name="arch" type="xml">
+            <pivot string="Job Profitability">
+                <field name="destination_id" type="row"/>
+                <field name="revenue_company" type="measure"/>
+                <field name="cost_company" type="measure"/>
+                <field name="profit_company" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_freight_shipment" model="ir.actions.act_window">
+        <field name="name">Freight Jobs</field>
+        <field name="res_model">freight.shipment</field>
+        <field name="view_mode">kanban,list,form,pivot</field>
+        <field name="context">{'search_default_active_jobs': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Register your first freight job</p>
+            <p>A job groups one Bill of Lading, its containers, trucks, border crossings and billing.</p>
+        </field>
+    </record>
+</odoo>

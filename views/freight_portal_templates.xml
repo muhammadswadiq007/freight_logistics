@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Home tile on /my -->
+    <template id="portal_my_home_freight" name="Freight: portal home entry"
+              inherit_id="portal.portal_my_home" priority="40">
+        <xpath expr="//div[hasclass('o_portal_docs')]" position="before">
+            <t t-set="portal_client_category_enable" t-value="True"/>
+        </xpath>
+        <div id="portal_client_category" position="inside">
+            <t t-call="portal.portal_docs_entry">
+                <t t-set="icon" t-value="'/fleet/static/description/icon.svg'"/>
+                <t t-set="title">My Shipments</t>
+                <t t-set="url" t-value="'/my/shipments'"/>
+                <t t-set="text">Track containers, download PODs and invoices</t>
+                <t t-set="placeholder_count" t-value="'shipment_count'"/>
+            </t>
+        </div>
+    </template>
+
+    <!-- Breadcrumbs -->
+    <template id="portal_breadcrumbs_freight" name="Freight: breadcrumbs"
+              inherit_id="portal.portal_breadcrumbs" priority="40">
+        <xpath expr="//ol[hasclass('o_portal_submenu')]" position="inside">
+            <li t-if="page_name == 'shipment'"
+                t-attf-class="breadcrumb-item #{'active ' if not shipment else ''}">
+                <a t-if="shipment" href="/my/shipments">Shipments</a>
+                <t t-else="">Shipments</t>
+            </li>
+            <li t-if="shipment" class="breadcrumb-item active">
+                <t t-out="shipment.name"/>
+            </li>
+        </xpath>
+    </template>
+
+    <!-- List -->
+    <template id="portal_my_shipments" name="My Shipments">
+        <t t-call="portal.portal_layout">
+            <t t-set="breadcrumbs_searchbar" t-value="True"/>
+            <t t-call="portal.portal_searchbar">
+                <t t-set="title">Shipments</t>
+            </t>
+            <div t-if="not shipments" class="alert alert-info">You have no shipments yet.</div>
+            <t t-if="shipments" t-call="portal.portal_table">
+                <thead>
+                    <tr>
+                        <th>Job No.</th>
+                        <th>BL / AWB</th>
+                        <th>Route</th>
+                        <th class="text-end">Containers</th>
+                        <th class="text-end">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr t-foreach="shipments" t-as="s">
+                        <td><a t-att-href="s.get_portal_url()"><t t-out="s.name"/></a></td>
+                        <td><t t-out="s.bl_number or s.awb_number or ''"/></td>
+                        <td><t t-out="s.origin_id.name or ''"/> → <t t-out="s.destination_id.name or ''"/></td>
+                        <td class="text-end"><t t-out="s.container_count"/></td>
+                        <td class="text-end"><span class="badge rounded-pill text-bg-info" t-field="s.state"/></td>
+                    </tr>
+                </tbody>
+            </t>
+        </t>
+    </template>
+
+    <!-- Detail -->
+    <template id="portal_shipment_page" name="Shipment Tracking">
+        <t t-call="portal.portal_layout">
+            <t t-set="o_portal_fullwidth_alert" groups="base.group_user">
+                <t t-call="portal.portal_back_in_edit_mode">
+                    <t t-set="backend_url" t-value="'/odoo/action-freight_logistics.action_freight_shipment/%s' % shipment.id"/>
+                </t>
+            </t>
+            <div class="card mt-3">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">Shipment <t t-out="shipment.name"/></h4>
+                    <span class="badge rounded-pill text-bg-primary fs-6" t-field="shipment.state"/>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p class="mb-1"><strong>BL / AWB:</strong> <t t-out="shipment.bl_number or shipment.awb_number or '-'"/></p>
+                            <p class="mb-1"><strong>Route:</strong> <t t-out="shipment.origin_id.name or '-'"/> → <t t-out="shipment.destination_id.name or '-'"/></p>
+                            <p class="mb-1"><strong>Vessel:</strong> <t t-out="shipment.vessel_name or '-'"/></p>
+                        </div>
+                        <div class="col-md-6">
+                            <p class="mb-1" t-if="shipment.tgl_number"><strong>TGL:</strong> <t t-out="shipment.tgl_number"/></p>
+                            <p class="mb-1" t-if="shipment.pod_date"><strong>Delivered:</strong> <span t-field="shipment.pod_date"/></p>
+                            <p class="mb-1" t-if="shipment.pod_file">
+                                <a class="btn btn-sm btn-secondary"
+                                   t-attf-href="/my/shipments/#{shipment.id}/pod?access_token=#{shipment.access_token or ''}">
+                                    <i class="fa fa-download"/> Download POD
+                                </a>
+                            </p>
+                        </div>
+                    </div>
+
+                    <h5 class="mt-4">Containers</h5>
+                    <table class="table table-sm">
+                        <thead><tr><th>Container</th><th>Size</th><th>Seal</th><th>Location</th><th>Status</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="shipment.container_ids" t-as="c">
+                                <td><t t-out="c.container_number"/></td>
+                                <td><span t-field="c.size"/></td>
+                                <td><t t-out="c.seal_number or ''"/></td>
+                                <td><t t-out="c.current_location_id.name or ''"/></td>
+                                <td><span t-field="c.status"/></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <h5 class="mt-4">Tracking History</h5>
+                    <ul class="list-group">
+                        <li t-foreach="milestones" t-as="m" class="list-group-item">
+                            <span class="text-muted me-2" t-field="m.event_datetime"/>
+                            <strong t-field="m.code"/>
+                            <t t-if="m.location_id"> — <t t-out="m.location_id.name"/></t>
+                            <small t-if="m.note" class="text-muted ms-2"><t t-out="m.note"/></small>
+                        </li>
+                        <li t-if="not milestones" class="list-group-item text-muted">No updates yet.</li>
+                    </ul>
+
+                    <h5 class="mt-4" t-if="invoices or documents">Documents</h5>
+                    <ul class="list-unstyled">
+                        <li t-foreach="invoices" t-as="inv">
+                            <a t-att-href="inv.get_portal_url()"><i class="fa fa-file-text-o"/> Invoice <t t-out="inv.name"/></a>
+                            (<span t-field="inv.amount_total"/>, <span t-field="inv.payment_state"/>)
+                        </li>
+                        <li t-foreach="documents" t-as="d">
+                            <a t-attf-href="/my/shipments/#{shipment.id}/document/#{d.id}?access_token=#{shipment.access_token or ''}">
+                                <i class="fa fa-paperclip"/> <span t-field="d.doc_type"/> <t t-out="d.reference or ''"/>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            <div class="mt-4">
+                <t t-call="portal.message_thread"/>
+            </div>
+        </t>
+    </template>
+</odoo>

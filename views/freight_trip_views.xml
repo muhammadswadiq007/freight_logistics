@@ -1,0 +1,308 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_freight_trip_form" model="ir.ui.view">
+        <field name="name">freight.trip.form</field>
+        <field name="model">freight.trip</field>
+        <field name="arch" type="xml">
+            <form string="Trip Sheet">
+                <header>
+                    <button name="action_load_route" string="Load Standard Route" type="object"
+                            invisible="state != 'planned'"/>
+                    <button name="action_start_loading" string="Start Loading" type="object"
+                            class="btn-primary" invisible="state != 'planned'"/>
+                    <button name="action_depart" string="Depart" type="object"
+                            class="btn-primary" invisible="state != 'loading'"/>
+                    <button name="action_arrive_border" string="Arrived at Border" type="object"
+                            invisible="state != 'in_transit'"/>
+                    <button name="action_clear_border" string="Cleared Border" type="object"
+                            class="btn-primary" invisible="state != 'at_border'"/>
+                    <button name="action_deliver" string="Arrived at Destination" type="object"
+                            invisible="state != 'in_transit'"/>
+                    <button name="action_close" string="Close Trip Sheet" type="object"
+                            invisible="state != 'delivered'"/>
+                    <button name="action_cancel" string="Cancel" type="object"
+                            invisible="state in ('closed', 'cancel')"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="planned,loading,in_transit,at_border,delivered,closed"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group string="Job">
+                            <field name="shipment_id"/>
+                            <field name="partner_id"/>
+                            <field name="origin_id"/>
+                            <field name="destination_id"/>
+                            <field name="current_location_id"/>
+                        </group>
+                        <group string="Truck &amp; Driver">
+                            <field name="truck_id"/>
+                            <field name="trailer_id"/>
+                            <field name="driver_id"/>
+                            <field name="driver_phone" widget="phone"/>
+                            <field name="date_departure"/>
+                            <field name="date_arrival"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Containers" name="containers">
+                            <field name="container_ids" domain="[('shipment_id', '=', shipment_id)]">
+                                <list>
+                                    <field name="container_number"/>
+                                    <field name="size"/>
+                                    <field name="seal_number"/>
+                                    <field name="gross_weight_kg"/>
+                                    <field name="status" widget="badge"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Route Legs" name="legs">
+                            <field name="leg_ids">
+                                <list editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="from_location_id"/>
+                                    <field name="to_location_id"/>
+                                    <field name="is_border" widget="boolean"/>
+                                    <field name="distance_km" sum="Total"/>
+                                    <field name="planned_hours" sum="Total"/>
+                                    <field name="actual_departure"/>
+                                    <field name="actual_arrival"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Border Crossings" name="borders">
+                            <field name="border_log_ids">
+                                <list editable="bottom">
+                                    <field name="border_id"/>
+                                    <field name="arrival_datetime"/>
+                                    <field name="exit_datetime"/>
+                                    <field name="dwell_hours" widget="float_time"/>
+                                    <field name="exit_country_entry"/>
+                                    <field name="entry_country_entry"/>
+                                    <field name="bond_cancelled"/>
+                                    <field name="note" optional="hide"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Fuel &amp; Mileage" name="fuel">
+                            <group>
+                                <group string="Mileage">
+                                    <field name="odometer_start"/>
+                                    <field name="odometer_end"/>
+                                    <field name="distance_planned"/>
+                                    <field name="distance_actual"/>
+                                </group>
+                                <group string="Fuel">
+                                    <field name="fuel_allowance_l"/>
+                                    <field name="fuel_issued_l"/>
+                                    <field name="fuel_variance_l"
+                                           decoration-danger="fuel_variance_l &gt; 0"/>
+                                    <field name="per_diem_days"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Expenses" name="expenses">
+                            <field name="expense_ids">
+                                <list editable="bottom">
+                                    <field name="date"/>
+                                    <field name="expense_type"/>
+                                    <field name="description"/>
+                                    <field name="station" optional="show"/>
+                                    <field name="litres" optional="show"/>
+                                    <field name="currency_id"/>
+                                    <field name="amount"/>
+                                    <field name="company_currency_id" column_invisible="True"/>
+                                    <field name="amount_company" sum="Total"/>
+                                    <field name="receipt" filename="receipt_filename" optional="show"/>
+                                    <field name="receipt_filename" column_invisible="True"/>
+                                </list>
+                            </field>
+                            <group class="oe_subtotal_footer">
+                                <field name="company_currency_id" invisible="1"/>
+                                <field name="revenue_allocated"/>
+                                <field name="cost_total"/>
+                                <field name="profit"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_freight_trip_list" model="ir.ui.view">
+        <field name="name">freight.trip.list</field>
+        <field name="model">freight.trip</field>
+        <field name="arch" type="xml">
+            <list string="Trips">
+                <field name="name"/>
+                <field name="shipment_id"/>
+                <field name="partner_id" optional="show"/>
+                <field name="truck_id"/>
+                <field name="trailer_id" optional="hide"/>
+                <field name="driver_id"/>
+                <field name="current_location_id"/>
+                <field name="date_departure" optional="show"/>
+                <field name="fuel_variance_l" optional="hide"/>
+                <field name="company_currency_id" column_invisible="True"/>
+                <field name="cost_total" sum="Total" optional="show"/>
+                <field name="profit" sum="Total" optional="show"/>
+                <field name="state" widget="badge"
+                       decoration-warning="state in ('in_transit', 'at_border')"
+                       decoration-success="state in ('delivered', 'closed')"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_freight_trip_kanban" model="ir.ui.view">
+        <field name="name">freight.trip.kanban</field>
+        <field name="model">freight.trip</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="state" class="o_kanban_small_column">
+                <templates>
+                    <t t-name="card">
+                        <field name="name" class="fw-bold"/>
+                        <field name="truck_id"/>
+                        <field name="driver_id"/>
+                        <div class="text-muted">
+                            <i class="fa fa-map-marker" title="Current location"/> <field name="current_location_id"/>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_freight_trip_search" model="ir.ui.view">
+        <field name="name">freight.trip.search</field>
+        <field name="model">freight.trip</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="shipment_id"/>
+                <field name="truck_id"/>
+                <field name="driver_id"/>
+                <filter name="on_road" string="On the Road"
+                        domain="[('state', 'in', ('loading', 'in_transit', 'at_border'))]"/>
+                <filter name="fuel_over" string="Fuel Over Allowance"
+                        domain="[('fuel_variance_l', '&gt;', 0)]"/>
+                <separator/>
+                <filter name="group_truck" string="Truck" context="{'group_by': 'truck_id'}"/>
+                <filter name="group_driver" string="Driver" context="{'group_by': 'driver_id'}"/>
+                <filter name="group_month" string="Departure Month"
+                        context="{'group_by': 'date_departure:month'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_freight_trip_pivot" model="ir.ui.view">
+        <field name="name">freight.trip.pivot</field>
+        <field name="model">freight.trip</field>
+        <field name="arch" type="xml">
+            <pivot string="Profit per Truck">
+                <field name="truck_id" type="row"/>
+                <field name="date_departure" interval="month" type="col"/>
+                <field name="revenue_allocated" type="measure"/>
+                <field name="cost_total" type="measure"/>
+                <field name="profit" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_freight_trip_graph" model="ir.ui.view">
+        <field name="name">freight.trip.graph</field>
+        <field name="model">freight.trip</field>
+        <field name="arch" type="xml">
+            <graph string="Profit per Truck" type="bar">
+                <field name="truck_id"/>
+                <field name="profit" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="action_freight_trip" model="ir.actions.act_window">
+        <field name="name">Trips</field>
+        <field name="res_model">freight.trip</field>
+        <field name="view_mode">kanban,list,form,pivot,graph</field>
+    </record>
+
+    <record id="action_freight_trip_profit" model="ir.actions.act_window">
+        <field name="name">Profit per Truck</field>
+        <field name="res_model">freight.trip</field>
+        <field name="view_mode">pivot,graph,list</field>
+        <field name="context">{'search_default_group_truck': 1}</field>
+    </record>
+
+    <!-- Expenses analysis -->
+    <record id="view_freight_trip_expense_list" model="ir.ui.view">
+        <field name="name">freight.trip.expense.list</field>
+        <field name="model">freight.trip.expense</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="date"/>
+                <field name="trip_id"/>
+                <field name="truck_id"/>
+                <field name="expense_type"/>
+                <field name="description"/>
+                <field name="litres" sum="Total"/>
+                <field name="currency_id"/>
+                <field name="amount"/>
+                <field name="company_currency_id" column_invisible="True"/>
+                <field name="amount_company" sum="Total"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_freight_trip_expense_pivot" model="ir.ui.view">
+        <field name="name">freight.trip.expense.pivot</field>
+        <field name="model">freight.trip.expense</field>
+        <field name="arch" type="xml">
+            <pivot string="Trip Expenses">
+                <field name="expense_type" type="row"/>
+                <field name="amount_company" type="measure"/>
+                <field name="litres" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_freight_trip_expense" model="ir.actions.act_window">
+        <field name="name">Trip Expenses</field>
+        <field name="res_model">freight.trip.expense</field>
+        <field name="view_mode">list,pivot</field>
+    </record>
+
+    <record id="view_freight_border_log_list" model="ir.ui.view">
+        <field name="name">freight.border.log.list</field>
+        <field name="model">freight.border.log</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="border_id"/>
+                <field name="trip_id"/>
+                <field name="shipment_id"/>
+                <field name="truck_id"/>
+                <field name="arrival_datetime"/>
+                <field name="exit_datetime"/>
+                <field name="dwell_hours" widget="float_time"/>
+                <field name="bond_cancelled"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_freight_border_log_pivot" model="ir.ui.view">
+        <field name="name">freight.border.log.pivot</field>
+        <field name="model">freight.border.log</field>
+        <field name="arch" type="xml">
+            <pivot string="Border Dwell Time">
+                <field name="border_id" type="row"/>
+                <field name="dwell_hours" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_freight_border_log" model="ir.actions.act_window">
+        <field name="name">Border Crossings</field>
+        <field name="res_model">freight.border.log</field>
+        <field name="view_mode">list,pivot</field>
+    </record>
+</odoo>

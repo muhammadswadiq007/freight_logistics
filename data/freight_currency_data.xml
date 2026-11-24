@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Activate the corridor currencies (exchange rates are managed in Accounting) -->
+    <record id="base.USD" model="res.currency" forcecreate="False">
+        <field name="active" eval="True"/>
+    </record>
+    <record id="base.UGX" model="res.currency" forcecreate="False">
+        <field name="active" eval="True"/>
+    </record>
+    <record id="base.TZS" model="res.currency" forcecreate="False">
+        <field name="active" eval="True"/>
+    </record>
+    <record id="base.RWF" model="res.currency" forcecreate="False">
+        <field name="active" eval="True"/>
+    </record>
+    <record id="base.CDF" model="res.currency" forcecreate="False">
+        <field name="active" eval="True"/>
+    </record>
+    <record id="base.SSP" model="res.currency" forcecreate="False">
+        <field name="active" eval="True"/>
+    </record>
+    <record id="base.KES" model="res.currency" forcecreate="False">
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

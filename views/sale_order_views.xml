@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_order_form_freight" model="ir.ui.view">
+        <field name="name">sale.order.form.freight</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <div name="button_box" position="inside">
+                <button name="action_view_freight_shipment" type="object" class="oe_stat_button"
+                        icon="fa-ship" invisible="not freight_shipment_id">
+                    <span>Freight Job</span>
+                </button>
+            </div>
+            <xpath expr="//page[@name='other_information']" position="before">
+                <page string="Freight" name="freight">
+                    <group>
+                        <group>
+                            <field name="freight_direction"/>
+                            <field name="freight_origin_id"/>
+                            <field name="freight_destination_id"/>
+                        </group>
+                        <group>
+                            <field name="freight_bl_number"/>
+                            <field name="freight_shipment_id" readonly="1"/>
+                        </group>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="product_template_form_freight" model="ir.ui.view">
+        <field name="name">product.template.form.freight</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product.product_template_form_view"/>
+        <field name="arch" type="xml">
+            <div name="options" position="inside">
+                <span class="d-inline-flex">
+                    <field name="is_freight_service"/>
+                    <label for="is_freight_service"/>
+                </span>
+            </div>
+            <field name="categ_id" position="after">
+                <field name="freight_charge_type" invisible="not is_freight_service"/>
+            </field>
+        </field>
+    </record>
+</odoo>
