@@ -252,3 +252,74 @@ class TestFreight(AccountTestInvoicingCommon):
         self.assertTrue(job.activity_ids.filtered(lambda a: 'Detention' in a.summary))
         self.env['freight.container']._cron_update_detention()  # no duplicate alert
         self.assertEqual(len(job.activity_ids.filtered(lambda a: 'Detention' in a.summary)), 1)
+
+    # ------------------------------------------------------------ added checks
+    def test_customs_steps_in_order(self):
+        entry = self.env['freight.customs.entry'].create({'shipment_id': self._job().id})
+        with self.assertRaises(UserError):
+            entry.action_release()          # Draft -> Released
+        with self.assertRaises(UserError):
+            entry.action_paid()
+        entry.action_lodge()
+        with self.assertRaises(UserError):
+            entry.action_lodge()            # twice
+        entry.action_assess()
+        entry.action_paid()
+        entry.action_release()
+        self.assertEqual(entry.state, 'released')
+
+    def test_revenue_foreign_currency_with_discount(self):
+        """The reviewer's case: USD-style invoice in a foreign currency with a discount."""
+        eur = self.setup_other_currency('EUR', rates=[('2020-01-01', 0.5)])  # 1 EUR = 2 company
+        job = self._job(currency_id=eur.id)
+        move = self.env['account.move'].create({
+            'move_type': 'out_invoice', 'partner_id': self.customer.id,
+            'invoice_date': fields.Date.today(), 'shipment_id': job.id, 'currency_id': eur.id,
+            'invoice_line_ids': [
+                Command.create({'product_id': self.transport.id, 'price_unit': 1000, 'tax_ids': []}),
+                Command.create({'product_id': self.discount.id, 'price_unit': -100, 'tax_ids': []}),
+            ]})
+        move.action_post()
+        self.assertAlmostEqual(job.revenue_company, 1800.0)   # 900 EUR x 2
+
+    def test_multi_company_customs_and_border_logs(self):
+        job, trip = self._booked_trip()
+        trip.action_start_loading()
+        trip.action_depart()
+        trip.action_arrive_border()
+        entry = self.env['freight.customs.entry'].create({'shipment_id': job.id})
+        other = self.setup_other_company(name='Other Co 2')['company']
+        user = new_test_user(self.env, login='other2', company_id=other.id,
+                             company_ids=[Command.set(other.ids)],
+                             groups='freight_logistics.group_freight_manager')
+        self.assertFalse(self.env['freight.customs.entry'].with_user(user).search(
+            [('id', '=', entry.id)]))
+        self.assertFalse(self.env['freight.border.log'].with_user(user).search(
+            [('id', 'in', trip.border_log_ids.ids)]))
+        self.assertFalse(self.env['freight.shipment'].with_user(user).search(
+            [('id', '=', job.id)]))
+
+    def test_reconfirm_cancelled_order_revives_job(self):
+        order = self.env['sale.order'].create({
+            'partner_id': self.customer.id,
+            'order_line': [Command.create({'product_id': self.transport.id, 'price_unit': 1000})]})
+        order.action_confirm()
+        job = order.freight_shipment_id
+        order._action_cancel()
+        self.assertEqual(job.state, 'cancel')
+        order.action_draft()
+        order.action_confirm()
+        self.assertEqual(order.freight_shipment_id, job, 'same job, not a new one')
+        self.assertEqual(job.state, 'booked')
+
+    def test_cancel_job_releases_loading_truck(self):
+        job, trip = self._booked_trip()
+        trip.action_start_loading()
+        job.action_cancel()
+        self.assertEqual(trip.state, 'cancel')
+        self.assertFalse(trip.container_ids)
+        # the truck and driver are free for another job straight away
+        job2, trip2 = self._booked_trip(self._job())
+        trip2.action_start_loading()
+        self.assertEqual(trip2.state, 'loading')
+

@@ -32,10 +32,16 @@ class SaleOrder(models.Model):
                 'customs_required': any(order.order_line.product_id.mapped(
                     lambda p: p.freight_charge_type == 'clearing')),
             }
-            if order.freight_shipment_id:
-                order.freight_shipment_id.write(vals)
-                if order.freight_shipment_id.state == 'draft':
-                    order.freight_shipment_id.state = 'booked'
+            job = order.freight_shipment_id
+            if job:
+                revived = job.state == 'cancel'
+                job.write(vals)
+                if job.state in ('draft', 'cancel'):
+                    job.state = 'booked'
+                    job._log_milestone('booked', note=order.name)
+                if revived:
+                    job.message_post(body=_('Re-booked: sales order %s was confirmed again.',
+                                            order.name))
             else:
                 vals.update({
                     'partner_id': order.partner_id.id,

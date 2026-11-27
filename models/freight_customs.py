@@ -1,4 +1,5 @@
 from odoo import _, api, fields, models
+from odoo.exceptions import UserError
 
 
 class FreightCustomsEntry(models.Model):
@@ -64,7 +65,15 @@ class FreightCustomsEntry(models.Model):
                 rec.agent_fee, company.currency_id, company,
                 rec.lodged_date or fields.Date.today())
 
-    def _set_state(self, state, date_field, milestone=False):
+    def _set_state(self, state, date_field, allowed, action, milestone=False):
+        labels = dict(self._fields['state']._description_selection(self.env))
+        for rec in self:
+            if rec.state not in allowed:
+                raise UserError(_(
+                    'You cannot "%(action)s" on customs entry %(entry)s while it is '
+                    '%(state)s. Allowed from: %(allowed)s.',
+                    action=action, entry=rec.entry_number, state=labels[rec.state],
+                    allowed=', '.join(labels[s] for s in allowed)))
         for rec in self:
             rec.write({'state': state, date_field: fields.Date.context_today(rec)}
                       if date_field else {'state': state})
@@ -72,13 +81,14 @@ class FreightCustomsEntry(models.Model):
                 rec.shipment_id._log_milestone(milestone, note=rec.entry_number)
 
     def action_lodge(self):
-        self._set_state('lodged', 'lodged_date', 'customs_lodged')
+        self._set_state('lodged', 'lodged_date', ['draft'], _('Lodge Entry'), 'customs_lodged')
 
     def action_assess(self):
-        self._set_state('assessed', 'assessed_date')
+        self._set_state('assessed', 'assessed_date', ['lodged'], _('Assessed'))
 
     def action_paid(self):
-        self._set_state('paid', False)
+        self._set_state('paid', False, ['assessed'], _('Duty Paid'))
 
     def action_release(self):
-        self._set_state('released', 'release_date', 'customs_released')
+        self._set_state('released', 'release_date', ['paid'], _('Released'),
+                        'customs_released')

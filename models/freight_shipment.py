@@ -313,7 +313,8 @@ class FreightShipment(models.Model):
     def action_cancel(self):
         self._check_state(['draft', 'booked', 'at_port'], _('Cancel'))
         for rec in self:
-            rec.trip_ids.filtered(lambda t: t.state == 'planned').write({'state': 'cancel'})
+            # trucks still at the port (planned or loading) are released with the job
+            rec.trip_ids.filtered(lambda t: t.state in ('planned', 'loading')).action_cancel()
             rec.container_ids.write({'trip_id': False})
         self.write({'state': 'cancel'})
 

@@ -25,3 +25,12 @@ Freight role cannot see freight data. The admin is made Manager on install.
 
 ## Run the tests
     odoo-bin -d <db> -u freight_logistics --test-enable --test-tags /freight_logistics --stop-after-init
+
+## Upgrading to 19.0.1.2.0
+Upgrade scripts in `migrations/19.0.1.2.0/` run once, automatically:
+- **pre-migrate:** cleans container numbers (upper case, no spaces/dashes) and merges
+  duplicate containers on the same job into the oldest record, copying over missing seal
+  numbers, weights and trips, so the unique rule can be created.
+- **post-migrate:** gives *Freight: User* to every internal user who has no Freight group
+  (restores access lost in v1.1), posts the merge report on each affected job, and flags
+  old container numbers that fail the check digit with a chatter note and a to-do.
