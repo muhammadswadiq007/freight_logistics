@@ -1,6 +1,6 @@
 {
     'name': 'Freight & Transit Logistics (East Africa)',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.1.0',
     'category': 'Operations/Logistics',
     'summary': 'Freight jobs, containers, cross-border trips, customs clearing, '
                'trip costing and customer tracking portal',
@@ -17,6 +17,7 @@ Freight forwarding and cross-border road transit for East African corridors
         'data/freight_sequence_data.xml',
         'data/freight_location_data.xml',
         'data/freight_currency_data.xml',
+        'data/freight_cron.xml',
         'views/freight_location_views.xml',
         'views/freight_shipment_views.xml',
         'views/freight_container_views.xml',

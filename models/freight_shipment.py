@@ -67,7 +67,7 @@ class FreightShipment(models.Model):
     gross_weight_kg = fields.Float('Gross Weight (kg)')
     volume_cbm = fields.Float('Volume (CBM)')
     container_ids = fields.One2many('freight.container', 'shipment_id', 'Containers')
-    container_count = fields.Integer(compute='_compute_counts')
+    container_count = fields.Integer(compute='_compute_counts', compute_sudo=True)
 
     # ---------------------------------------------------- transit references
     tgl_number = fields.Char('Transit Goods Licence (TGL)', tracking=True)
@@ -79,7 +79,7 @@ class FreightShipment(models.Model):
 
     # --------------------------------------------------------------- execution
     trip_ids = fields.One2many('freight.trip', 'shipment_id', 'Trips')
-    trip_count = fields.Integer(compute='_compute_counts')
+    trip_count = fields.Integer(compute='_compute_counts', compute_sudo=True)
     milestone_ids = fields.One2many('freight.milestone', 'shipment_id', 'Milestones')
     customs_required = fields.Boolean('Customs Clearing Service', tracking=True)
     customs_entry_ids = fields.One2many('freight.customs.entry', 'shipment_id',
@@ -95,7 +95,7 @@ class FreightShipment(models.Model):
 
     # ---------------------------------------------------- billing & costing
     invoice_ids = fields.One2many('account.move', 'shipment_id', 'Invoices')
-    invoice_count = fields.Integer(compute='_compute_counts')
+    invoice_count = fields.Integer(compute='_compute_counts', compute_sudo=True)
     revenue_company = fields.Monetary(
         'Revenue', compute='_compute_revenue', store=True,
         currency_field='company_currency_id',
@@ -131,12 +131,13 @@ class FreightShipment(models.Model):
                 lambda m: m.state == 'posted' and m.move_type in ('out_invoice', 'out_refund'))
             if posted:
                 # exclude disbursement lines (duties re-billed at cost)
-                revenue = 0.0
-                for line in posted.invoice_line_ids:
-                    if line.product_id.freight_charge_type == 'disbursement':
-                        continue
-                    sign = -1 if line.move_id.move_type == 'out_refund' else 1
-                    revenue += sign * abs(line.balance)
+                # balance is in company currency and already signed: income lines are
+                # credits (negative) on invoices, debits (positive) on refunds, and a
+                # discount line on an invoice is a debit. So revenue = -sum(balance).
+                revenue = -sum(posted.invoice_line_ids.filtered(
+                    lambda l: l.display_type == 'product'
+                    and l.product_id.freight_charge_type != 'disbursement'
+                ).mapped('balance'))
             elif rec.sale_order_id and rec.sale_order_id.state == 'sale':
                 so = rec.sale_order_id
                 amount = sum(so.order_line.filtered(
@@ -207,7 +208,19 @@ class FreightShipment(models.Model):
             'note': note,
         })
 
+    def _check_state(self, allowed, action):
+        """Block an action unless every job is in one of the allowed states."""
+        labels = dict(self._fields['state']._description_selection(self.env))
+        for rec in self:
+            if rec.state not in allowed:
+                raise UserError(_(
+                    'You cannot "%(action)s" on %(job)s while it is %(state)s. '
+                    'Allowed from: %(allowed)s.',
+                    action=action, job=rec.name, state=labels[rec.state],
+                    allowed=', '.join(labels[s] for s in allowed)))
+
     def action_book(self):
+        self._check_state(['draft'], _('Confirm Booking'))
         for rec in self:
             if not rec.container_ids and rec.transport_mode == 'sea':
                 raise UserError(_('Add at least one container before booking %s.', rec.name))
@@ -215,11 +228,13 @@ class FreightShipment(models.Model):
             rec._log_milestone('booked')
 
     def action_at_port(self):
+        self._check_state(['booked'], _('Discharged at Port/ICD'))
         for rec in self:
             rec.state = 'at_port'
             rec._log_milestone('discharged', location=rec.origin_id)
 
     def action_start_transit(self):
+        self._check_state(['booked', 'at_port'], _('Release for Transit'))
         for rec in self:
             if rec.direction == 'transit' and not rec.tgl_number:
                 raise UserError(_('Enter the Transit Goods Licence (TGL) number before '
@@ -231,24 +246,79 @@ class FreightShipment(models.Model):
             rec._log_milestone('departed', location=rec.origin_id)
 
     def action_deliver(self):
+        self._check_state(['in_transit', 'at_border'], _('Confirm Delivery (POD)'))
         for rec in self:
             if not rec.pod_file:
                 raise UserError(_('Attach the signed Proof of Delivery (POD) first.'))
+            open_trips = rec.trip_ids.filtered(
+                lambda t: t.state not in ('delivered', 'closed', 'cancel'))
+            if open_trips:
+                raise UserError(_('Trips %s have not arrived yet.',
+                                  ', '.join(open_trips.mapped('name'))))
             rec.write({'state': 'delivered',
                        'pod_date': rec.pod_date or fields.Datetime.now()})
             rec._log_milestone('delivered', location=rec.destination_id,
                                note=rec.pod_received_by and _('Received by %s', rec.pod_received_by))
+            rec._auto_mark_invoiced()
+
+    def _has_posted_invoice(self):
+        self.ensure_one()
+        return bool(self.sudo().invoice_ids.filtered(
+            lambda m: m.state == 'posted' and m.move_type == 'out_invoice'))
 
     def action_mark_invoiced(self):
+        self._check_state(['delivered'], _('Mark Invoiced'))
+        for rec in self:
+            if not rec._has_posted_invoice():
+                raise UserError(_('%s has no posted customer invoice yet.', rec.name))
         self.write({'state': 'invoiced'})
 
+    def _auto_mark_invoiced(self):
+        """Delivered job + posted invoice -> Invoiced, without a manual click."""
+        for rec in self.filtered(lambda r: r.state == 'delivered'):
+            if rec._has_posted_invoice():
+                rec.state = 'invoiced'
+
+    def _on_trips_progress(self):
+        """Called by trips: move the job forward when its trucks move."""
+        for rec in self:
+            trips = rec.trip_ids.filtered(lambda t: t.state != 'cancel')
+            if not trips:
+                continue
+            if any(t.state == 'at_border' for t in trips):
+                if rec.state in ('booked', 'at_port', 'in_transit'):
+                    rec.state = 'at_border'
+            elif any(t.state in ('in_transit', 'delivered', 'closed') for t in trips):
+                if rec.state in ('booked', 'at_port', 'at_border'):
+                    rec.state = 'in_transit'
+            if rec.state in ('in_transit', 'at_border') and \
+                    all(t.state in ('delivered', 'closed') for t in trips):
+                if rec.pod_file:
+                    rec.action_deliver()
+                else:
+                    rec.activity_schedule(
+                        'mail.mail_activity_data_todo',
+                        user_id=rec.user_id.id or self.env.uid,
+                        summary=_('Upload signed POD'),
+                        note=_('All trucks have arrived. Attach the signed POD and '
+                               'confirm delivery.'))
+
     def action_close(self):
+        self._check_state(['invoiced'], _('Close Job'))
+        for rec in self:
+            if rec.trip_ids.filtered(lambda t: t.state not in ('closed', 'cancel')):
+                raise UserError(_('Close all trip sheets on %s first.', rec.name))
         self.write({'state': 'done'})
 
     def action_cancel(self):
+        self._check_state(['draft', 'booked', 'at_port'], _('Cancel'))
+        for rec in self:
+            rec.trip_ids.filtered(lambda t: t.state == 'planned').write({'state': 'cancel'})
+            rec.container_ids.write({'trip_id': False})
         self.write({'state': 'cancel'})
 
     def action_reset_draft(self):
+        self._check_state(['cancel'], _('Reset to Inquiry'))
         self.write({'state': 'draft'})
 
     def action_create_quotation(self):
@@ -268,6 +338,7 @@ class FreightShipment(models.Model):
 
     def action_create_trips(self):
         """One trip per truck: 1 x 40ft or 2 x 20ft per prime mover."""
+        self._check_state(['booked', 'at_port', 'in_transit', 'at_border'], _('Assign Trucks'))
         Trip = self.env['freight.trip']
         for rec in self:
             pending = rec.container_ids.filtered(lambda c: not c.trip_id)

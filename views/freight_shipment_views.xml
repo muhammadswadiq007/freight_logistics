@@ -14,7 +14,7 @@
                     <button name="action_at_port" string="Discharged at Port/ICD" type="object"
                             invisible="state != 'booked'"/>
                     <button name="action_create_trips" string="Assign Trucks" type="object"
-                            class="btn-primary" invisible="state not in ('booked', 'at_port')"/>
+                            class="btn-primary" invisible="state not in ('booked', 'at_port', 'in_transit', 'at_border')"/>
                     <button name="action_start_transit" string="Release for Transit" type="object"
                             invisible="state not in ('booked', 'at_port')"/>
                     <button name="action_deliver" string="Confirm Delivery (POD)" type="object"
@@ -24,7 +24,7 @@
                     <button name="action_close" string="Close Job" type="object"
                             invisible="state != 'invoiced'"/>
                     <button name="action_cancel" string="Cancel" type="object"
-                            invisible="state in ('done', 'cancel')"/>
+                            invisible="state not in ('draft', 'booked', 'at_port')"/>
                     <button name="action_reset_draft" string="Reset to Inquiry" type="object"
                             invisible="state != 'cancel'"/>
                     <field name="state" widget="statusbar"

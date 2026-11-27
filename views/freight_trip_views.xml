@@ -21,7 +21,7 @@
                     <button name="action_close" string="Close Trip Sheet" type="object"
                             invisible="state != 'delivered'"/>
                     <button name="action_cancel" string="Cancel" type="object"
-                            invisible="state in ('closed', 'cancel')"/>
+                            invisible="state not in ('planned', 'loading')"/>
                     <field name="state" widget="statusbar"
                            statusbar_visible="planned,loading,in_transit,at_border,delivered,closed"/>
                 </header>

@@ -7,7 +7,7 @@
         <field name="arch" type="xml">
             <div name="button_box" position="inside">
                 <button name="action_view_freight_trips" type="object" class="oe_stat_button"
-                        icon="fa-road">
+                        icon="fa-road" groups="freight_logistics.group_freight_user">
                     <field name="freight_trip_count" widget="statinfo" string="Freight Trips"/>
                 </button>
             </div>

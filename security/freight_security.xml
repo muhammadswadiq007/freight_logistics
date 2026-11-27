@@ -1,34 +1,94 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <record id="res_groups_privilege_freight" model="res.groups.privilege">
+        <field name="name">Freight</field>
+        <field name="sequence">30</field>
+        <field name="category_id" ref="base.module_category_supply_chain"/>
+    </record>
+    <record id="group_freight_user" model="res.groups">
+        <field name="name">User</field>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="res_groups_privilege_freight"/>
+        <field name="implied_ids" eval="[Command.link(ref('base.group_user'))]"/>
+    </record>
+    <record id="group_freight_manager" model="res.groups">
+        <field name="name">Manager</field>
+        <field name="sequence">20</field>
+        <field name="privilege_id" ref="res_groups_privilege_freight"/>
+        <field name="implied_ids" eval="[Command.link(ref('group_freight_user'))]"/>
+        <field name="user_ids" eval="[Command.link(ref('base.user_root')), Command.link(ref('base.user_admin'))]"/>
+    </record>
+
     <!-- Portal customers only see their own (commercial partner's) jobs -->
     <record id="rule_shipment_portal" model="ir.rule">
         <field name="name">Freight Shipment: portal customer</field>
         <field name="model_id" ref="model_freight_shipment"/>
         <field name="domain_force">[('partner_id', 'child_of', [user.commercial_partner_id.id])]</field>
-        <field name="groups" eval="[(4, ref('base.group_portal'))]"/>
+        <field name="groups" eval="[Command.link(ref('base.group_portal'))]"/>
     </record>
     <record id="rule_container_portal" model="ir.rule">
         <field name="name">Freight Container: portal customer</field>
         <field name="model_id" ref="model_freight_container"/>
         <field name="domain_force">[('shipment_id.partner_id', 'child_of', [user.commercial_partner_id.id])]</field>
-        <field name="groups" eval="[(4, ref('base.group_portal'))]"/>
+        <field name="groups" eval="[Command.link(ref('base.group_portal'))]"/>
     </record>
     <record id="rule_milestone_portal" model="ir.rule">
         <field name="name">Freight Milestone: portal customer</field>
         <field name="model_id" ref="model_freight_milestone"/>
         <field name="domain_force">[('portal_visible', '=', True), ('shipment_id.partner_id', 'child_of', [user.commercial_partner_id.id])]</field>
-        <field name="groups" eval="[(4, ref('base.group_portal'))]"/>
+        <field name="groups" eval="[Command.link(ref('base.group_portal'))]"/>
     </record>
     <record id="rule_document_portal" model="ir.rule">
         <field name="name">Freight Document: portal customer</field>
         <field name="model_id" ref="model_freight_document"/>
         <field name="domain_force">[('portal_visible', '=', True), ('shipment_id.partner_id', 'child_of', [user.commercial_partner_id.id])]</field>
-        <field name="groups" eval="[(4, ref('base.group_portal'))]"/>
+        <field name="groups" eval="[Command.link(ref('base.group_portal'))]"/>
     </record>
-    <!-- multi-company -->
-    <record id="rule_shipment_company" model="ir.rule">
-        <field name="name">Freight Shipment: multi-company</field>
+
+    <record id="rule_freight_shipment_company" model="ir.rule">
+        <field name="name">Freight Job: multi-company</field>
         <field name="model_id" ref="model_freight_shipment"/>
         <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_freight_trip_company" model="ir.rule">
+        <field name="name">Freight Trip: multi-company</field>
+        <field name="model_id" ref="model_freight_trip"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_freight_container_company" model="ir.rule">
+        <field name="name">Freight Container: multi-company</field>
+        <field name="model_id" ref="model_freight_container"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_freight_trip_expense_company" model="ir.rule">
+        <field name="name">Trip Expense: multi-company</field>
+        <field name="model_id" ref="model_freight_trip_expense"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_freight_customs_entry_company" model="ir.rule">
+        <field name="name">Customs Entry: multi-company</field>
+        <field name="model_id" ref="model_freight_customs_entry"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_freight_border_log_company" model="ir.rule">
+        <field name="name">Border Log: multi-company</field>
+        <field name="model_id" ref="model_freight_border_log"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <!-- milestones, documents and legs follow their parent's company -->
+    <record id="rule_freight_milestone_company" model="ir.rule">
+        <field name="name">Freight Milestone: multi-company</field>
+        <field name="model_id" ref="model_freight_milestone"/>
+        <field name="domain_force">[('shipment_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_freight_document_company" model="ir.rule">
+        <field name="name">Freight Document: multi-company</field>
+        <field name="model_id" ref="model_freight_document"/>
+        <field name="domain_force">[('shipment_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_freight_trip_leg_company" model="ir.rule">
+        <field name="name">Trip Leg: multi-company</field>
+        <field name="model_id" ref="model_freight_trip_leg"/>
+        <field name="domain_force">[('trip_id.company_id', 'in', company_ids)]</field>
     </record>
 </odoo>

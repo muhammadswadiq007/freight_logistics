@@ -6,7 +6,8 @@ class FleetVehicle(models.Model):
 
     freight_role = fields.Selection([
         ('prime_mover', 'Prime Mover'), ('trailer', 'Trailer'), ('other', 'Other')],
-        string='Freight Role', default='prime_mover')
+        string='Freight Role',
+        help='Only vehicles with a role appear on trips. Left empty for company cars.')
     trailer_type = fields.Selection([
         ('skeletal', 'Skeletal'), ('flatbed', 'Flatbed'), ('lowbed', 'Low-bed'),
         ('tanker', 'Tanker'), ('box', 'Box / Curtain')])
@@ -15,8 +16,10 @@ class FleetVehicle(models.Model):
                                       help='Standard consumption used for fuel allowances')
     comesa_yellow_card = fields.Char('COMESA Yellow Card No.')
     comesa_expiry = fields.Date('Yellow Card Expiry')
-    trip_ids = fields.One2many('freight.trip', 'truck_id', 'Trips')
-    freight_trip_count = fields.Integer(compute='_compute_freight_trip_count')
+    trip_ids = fields.One2many('freight.trip', 'truck_id', 'Trips',
+                               groups='freight_logistics.group_freight_user')
+    freight_trip_count = fields.Integer(compute='_compute_freight_trip_count',
+                                        groups='freight_logistics.group_freight_user')
 
     @api.depends('trip_ids')
     def _compute_freight_trip_count(self):

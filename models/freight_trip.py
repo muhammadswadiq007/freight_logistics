@@ -113,6 +113,42 @@ class FreightTrip(models.Model):
             trip.profit = trip.revenue_allocated - trip.cost_total
 
     # ------------------------------------------------------------- actions
+    def _check_state(self, allowed, action):
+        labels = dict(self._fields['state']._description_selection(self.env))
+        for trip in self:
+            if trip.state not in allowed:
+                raise UserError(_(
+                    'You cannot "%(action)s" on %(trip)s while it is %(state)s. '
+                    'Allowed from: %(allowed)s.',
+                    action=action, trip=trip.name, state=labels[trip.state],
+                    allowed=', '.join(labels[s] for s in allowed)))
+
+    def _check_ready(self):
+        """Truck, driver, containers and a booked job are needed to move."""
+        for trip in self:
+            if not (trip.truck_id and trip.driver_id):
+                raise UserError(_('Assign a prime mover and a driver to %s first.', trip.name))
+            if trip.shipment_id.state not in ('booked', 'at_port', 'in_transit', 'at_border'):
+                raise UserError(_('Job %s must be booked before its trucks can move.',
+                                  trip.shipment_id.name))
+            active = ('loading', 'in_transit', 'at_border')
+            busy = self.search([('id', '!=', trip.id), ('truck_id', '=', trip.truck_id.id),
+                                ('state', 'in', active)], limit=1)
+            if busy:
+                raise UserError(_('Truck %(truck)s is still on trip %(trip)s.',
+                                  truck=trip.truck_id.display_name, trip=busy.name))
+            busy = self.search([('id', '!=', trip.id), ('driver_id', '=', trip.driver_id.id),
+                                ('state', 'in', active)], limit=1)
+            if busy:
+                raise UserError(_('Driver %(driver)s is still on trip %(trip)s.',
+                                  driver=trip.driver_id.name, trip=busy.name))
+            if trip.trailer_id:
+                busy = self.search([('id', '!=', trip.id), ('trailer_id', '=', trip.trailer_id.id),
+                                    ('state', 'in', active)], limit=1)
+                if busy:
+                    raise UserError(_('Trailer %(trailer)s is still on trip %(trip)s.',
+                                      trailer=trip.trailer_id.display_name, trip=busy.name))
+
     def _milestone(self, code, location=False, note=False):
         for trip in self:
             self.env['freight.milestone'].create({
@@ -124,63 +160,75 @@ class FreightTrip(models.Model):
             })
 
     def action_start_loading(self):
+        self._check_state(['planned'], _('Start Loading'))
+        self._check_ready()
         for trip in self:
-            if not (trip.truck_id and trip.driver_id):
-                raise UserError(_('Assign a prime mover and a driver to %s first.', trip.name))
-            busy = self.search([('id', '!=', trip.id), ('truck_id', '=', trip.truck_id.id),
-                                ('state', 'in', ('loading', 'in_transit', 'at_border'))])
-            if busy:
-                raise UserError(_('Truck %(truck)s is still on trip %(trip)s.',
-                                  truck=trip.truck_id.display_name, trip=busy[0].name))
             trip.write({'state': 'loading', 'current_location_id': trip.origin_id.id,
                         'odometer_start': trip.odometer_start or trip.truck_id.odometer})
             trip._milestone('loaded')
 
     def action_depart(self):
+        self._check_state(['loading'], _('Depart'))
+        self._check_ready()
+        for job in self.shipment_id:
+            if job.direction == 'transit' and not job.tgl_number:
+                raise UserError(_('Enter the Transit Goods Licence (TGL) on %s before '
+                                  'trucks depart.', job.name))
+            if job.customs_required and job.customs_entry_ids.filtered(
+                    lambda c: c.state != 'released'):
+                raise UserError(_('Customs entries on %s are not yet released.', job.name))
         for trip in self:
             trip.write({'state': 'in_transit', 'date_departure': fields.Datetime.now()})
             trip._milestone('departed')
-            if trip.shipment_id.state in ('booked', 'at_port'):
-                trip.shipment_id.state = 'in_transit'
+        self.shipment_id._on_trips_progress()
 
     def action_arrive_border(self):
+        self._check_state(['in_transit'], _('Arrived at Border'))
+        now = fields.Datetime.now()
         for trip in self:
-            border = trip.leg_ids.filtered(
+            leg = trip.leg_ids.filtered(
                 lambda l: l.to_location_id.location_type == 'border' and not l.actual_arrival)[:1]
-            location = border.to_location_id
-            trip.write({'state': 'at_border',
-                        'current_location_id': location.id or trip.current_location_id.id})
-            if border:
-                border.actual_arrival = fields.Datetime.now()
+            border = leg.to_location_id
+            if not border and trip.current_location_id.location_type == 'border':
+                border = trip.current_location_id
+            if not border:
+                raise UserError(_(
+                    'No border post found for %s. Add a route leg ending at a border post '
+                    '(Route Legs tab, or "Load Standard Route"), then try again.', trip.name))
+            if leg:
+                leg.actual_arrival = now
+            trip.write({'state': 'at_border', 'current_location_id': border.id})
             self.env['freight.border.log'].create({
-                'trip_id': trip.id,
-                'border_id': location.id or trip.current_location_id.id,
-                'arrival_datetime': fields.Datetime.now(),
-            })
-            trip._milestone('border_arrived', location=location)
-            trip.shipment_id.state = 'at_border'
+                'trip_id': trip.id, 'border_id': border.id, 'arrival_datetime': now})
+            trip._milestone('border_arrived', location=border)
+        self.shipment_id._on_trips_progress()
 
     def action_clear_border(self):
+        self._check_state(['at_border'], _('Cleared Border'))
         for trip in self:
             log = trip.border_log_ids.filtered(lambda b: not b.exit_datetime)[:1]
             if log:
                 log.exit_datetime = fields.Datetime.now()
             trip.state = 'in_transit'
             trip._milestone('border_cleared', location=log.border_id)
-            if not trip.shipment_id.trip_ids.filtered(lambda t: t.state == 'at_border'):
-                trip.shipment_id.state = 'in_transit'
+        self.shipment_id._on_trips_progress()
 
     def action_deliver(self):
+        self._check_state(['in_transit'], _('Arrived at Destination'))
         for trip in self:
             trip.write({'state': 'delivered', 'date_arrival': fields.Datetime.now(),
                         'current_location_id': trip.destination_id.id})
             trip._milestone('arrived', location=trip.destination_id)
+        self.shipment_id._on_trips_progress()
 
     def action_close(self):
+        self._check_state(['delivered'], _('Close Trip Sheet'))
         Odometer = self.env['fleet.vehicle.odometer']
         for trip in self:
             if not trip.odometer_end:
                 raise UserError(_('Enter the closing odometer reading on %s.', trip.name))
+            if trip.odometer_end < trip.odometer_start:
+                raise UserError(_('Odometer In is lower than Odometer Out on %s.', trip.name))
             if trip.truck_id and trip.odometer_end > trip.truck_id.odometer:
                 Odometer.create({'vehicle_id': trip.truck_id.id,
                                  'value': trip.odometer_end,
@@ -188,11 +236,13 @@ class FreightTrip(models.Model):
             trip.state = 'closed'
 
     def action_cancel(self):
+        self._check_state(['planned', 'loading'], _('Cancel'))
         self.write({'state': 'cancel'})
         self.container_ids.write({'trip_id': False})
 
     def action_load_route(self):
         """Copy legs from the standard corridor route matching From/To."""
+        self._check_state(['planned'], _('Load Standard Route'))
         Route = self.env['freight.route']
         for trip in self:
             route = Route.search([('origin_id', '=', trip.origin_id.id),
@@ -277,6 +327,7 @@ class FreightBorderLog(models.Model):
     trip_id = fields.Many2one('freight.trip', required=True, ondelete='cascade', index=True)
     shipment_id = fields.Many2one(related='trip_id.shipment_id', store=True)
     truck_id = fields.Many2one(related='trip_id.truck_id', store=True)
+    company_id = fields.Many2one(related='trip_id.company_id', store=True)
     border_id = fields.Many2one('freight.location', 'Border Post', required=True,
                                 domain="[('location_type', '=', 'border')]")
     arrival_datetime = fields.Datetime('Arrived', required=True, default=fields.Datetime.now)
@@ -325,7 +376,7 @@ class FreightTripExpense(models.Model):
     currency_id = fields.Many2one('res.currency', required=True,
                                   default=lambda self: self.env.company.currency_id)
     amount = fields.Monetary(required=True, currency_field='currency_id')
-    amount_company = fields.Monetary('Amount (KES)', compute='_compute_amount_company',
+    amount_company = fields.Monetary('Amount (Company Currency)', compute='_compute_amount_company',
                                      store=True, currency_field='company_currency_id')
     litres = fields.Float()
     station = fields.Char('Fuel Station / Place')

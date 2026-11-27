@@ -54,7 +54,7 @@ class FreightCustomsEntry(models.Model):
                                         currency_field='company_currency_id')
 
     @api.depends('import_duty', 'excise_duty', 'vat_amount', 'idf_fee', 'rdl_amount',
-                 'other_taxes', 'agent_fee', 'currency_id')
+                 'other_taxes', 'agent_fee', 'currency_id', 'lodged_date', 'company_id')
     def _compute_totals(self):
         for rec in self:
             rec.total_duty = (rec.import_duty + rec.excise_duty + rec.vat_amount +

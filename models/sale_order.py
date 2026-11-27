@@ -1,10 +1,12 @@
-from odoo import fields, models
+from odoo import _, fields, models
+from odoo.exceptions import UserError
 
 
 class SaleOrder(models.Model):
     _inherit = 'sale.order'
 
-    freight_shipment_id = fields.Many2one('freight.shipment', 'Freight Job', copy=False)
+    freight_shipment_id = fields.Many2one('freight.shipment', 'Freight Job', copy=False,
+                                          groups='freight_logistics.group_freight_user')
     freight_origin_id = fields.Many2one('freight.location', 'Origin')
     freight_destination_id = fields.Many2one('freight.location', 'Destination')
     freight_direction = fields.Selection([
@@ -19,8 +21,9 @@ class SaleOrder(models.Model):
 
     def action_confirm(self):
         res = super().action_confirm()
-        Shipment = self.env['freight.shipment']
-        for order in self.filtered(lambda o: o.is_freight_order):
+        # salespeople may confirm without freight rights; the job is still created
+        Shipment = self.env['freight.shipment'].sudo()
+        for order in self.sudo().filtered(lambda o: o.is_freight_order):
             vals = {
                 'sale_order_id': order.id,
                 'currency_id': order.currency_id.id,
@@ -47,9 +50,25 @@ class SaleOrder(models.Model):
 
     def _prepare_invoice(self):
         vals = super()._prepare_invoice()
-        if self.freight_shipment_id:
-            vals['shipment_id'] = self.freight_shipment_id.id
+        job = self.sudo().freight_shipment_id
+        if job:
+            vals['shipment_id'] = job.id
         return vals
+
+    def _action_cancel(self):
+        """Cancelling the order cancels a job that has not moved yet.
+        Once trucks are rolling, the job must be handled by operations first."""
+        jobs = self.sudo().freight_shipment_id.filtered(lambda j: j.state != 'cancel')
+        moving = jobs.filtered(lambda j: j.state not in ('draft', 'booked', 'at_port'))
+        if moving:
+            raise UserError(_(
+                'Freight job %(jobs)s is already %(state)s. Ask operations to deal with the '
+                'trucks before cancelling this order.',
+                jobs=', '.join(moving.mapped('name')),
+                state=moving[0]._fields['state'].convert_to_export(moving[0].state, moving[0])))
+        res = super()._action_cancel()
+        jobs.action_cancel()
+        return res
 
     def action_view_freight_shipment(self):
         self.ensure_one()

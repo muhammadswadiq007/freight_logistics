@@ -17,3 +17,11 @@ profit per job and per truck, and a customer tracking portal (/my/shipments).
 - Pricelists: one per billing currency (KES, USD) so quotes come out in the right currency.
 - Fleet: set Freight Role (Prime Mover / Trailer) and Fuel Rate (L/km) on each vehicle.
 - Freight → Configuration → Standard Routes: adjust the seeded distances to your own data.
+
+## Access rights (v1.1)
+Settings → Users → pick a user → **Freight**: *User* (run jobs and trips, cannot delete
+jobs/trips) or *Manager* (everything, plus Configuration and Reporting). Users with no
+Freight role cannot see freight data. The admin is made Manager on install.
+
+## Run the tests
+    odoo-bin -d <db> -u freight_logistics --test-enable --test-tags /freight_logistics --stop-after-init

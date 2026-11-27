@@ -70,6 +70,8 @@
                 <field name="partner_id"/>
                 <filter name="not_returned" string="Empty Not Returned"
                         domain="[('empty_returned', '=', False), ('status', '=', 'delivered')]"/>
+                <filter name="detention" string="Detention Running"
+                        domain="[('detention_days', '&gt;', 0), ('empty_returned', '=', False)]"/>
                 <filter name="group_status" string="Status" context="{'group_by': 'status'}"/>
             </search>
         </field>
